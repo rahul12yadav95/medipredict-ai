@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediPredict AI - Clinical Intelligence</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #003d9b;
+            --primary-container: #0052cc;
+            --secondary: #00687b;
+            --secondary-container: #50dcff;
+            --tertiary: #432f9c;
+            --error: #ba1a1a;
+            --surface: #f8f9fb;
+            --on-surface: #191c1e;
+            --outline: #737685;
+        }
+
+        * { font-family: 'Inter', sans-serif; }
+        
+        html { background: var(--surface); }
+        
+        .glass-card {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(10px);
+            border: 1px solid #e1e2e4;
+            border-radius: 12px;
+        }
+
+        .ai-gradient-border {
+            position: relative;
+            border: 2px solid transparent;
+            background-clip: padding-box;
+        }
+
+        .ai-gradient-border::before {
+            content: '';
+            position: absolute;
+            inset: -2px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border-radius: 12px;
+            z-index: -1;
+        }
+
+        .btn-primary {
+            background: var(--primary-container);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: none;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 16px rgba(0, 82, 204, 0.3);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--primary);
+            padding: 12px 24px;
+            border-radius: 8px;
+            border: 2px solid var(--outline);
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-secondary:hover {
+            background: #f3f4f6;
+            border-color: var(--primary);
+        }
+
+        .risk-chip {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 16px;
+            font-weight: 600;
+            font-size: 12px;
+        }
+
+        .risk-high { background: rgba(186, 26, 26, 0.15); color: #ba1a1a; }
+        .risk-medium { background: rgba(240, 167, 0, 0.15); color: #f0a700; }
+        .risk-low { background: rgba(0, 121, 107, 0.15); color: #007b6b; }
+
+        .step-indicator {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 32px;
+        }
+
+        .step-dot {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 14px;
+            background: #e1e2e4;
+            color: var(--on-surface);
+            transition: all 0.3s ease;
+        }
+
+        .step-dot.active {
+            background: var(--primary);
+            color: white;
+        }
+
+        .step-line {
+            flex: 1;
+            height: 2px;
+            background: #e1e2e4;
+        }
+
+        .symptom-chip {
+            display: inline-block;
+            padding: 8px 16px;
+            background: white;
+            border: 2px solid #e1e2e4;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .symptom-chip:hover {
+            border-color: var(--primary);
+            background: #f3f4f6;
+        }
+
+        .symptom-chip.selected {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .input-field {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e1e2e4;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .input-field:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(0, 61, 155, 0.1);
+        }
+
+        .chart-bar {
+            display: inline-block;
+            background: var(--primary);
+            border-radius: 4px;
+            transition: all 0.3s ease;
+        }
+
+        .chart-bar:hover {
+            opacity: 0.8;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.4s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .confidence-circle {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 36px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #dae2ff, #c4d2ff);
+            color: var(--primary);
+        }
+
+        @media (max-width: 768px) {
+            .bottom-nav { display: flex; }
+            .sidebar { display: none; }
+        }
+    </style>
+</head>
+<body class="bg-surface">
+    <div id="root"></div>
+
+    <script>
+        // ============ APP STATE MANAGEMENT ============
+        const appState = {
+            currentPage: 'landing',
+            user: null,
+            predictions: [],
+            diagnosticForm: {
+                step: 1,
+                symptoms: [],
+                severity: {},
+                duration: {},
+                temperature: '',
+                bloodPressure: '',
+                heartRate: '',
+                bloodSugar: '',
+                oxygenSat: ''
+            }
+        };
+
+        // ============ RENDER FUNCTIONS ============
+        function render() {
+            const root = document.getElementById('root');
+            let page = '';
+
+            switch(appState.currentPage) {
+                case 'landing': page = renderLanding(); break;
+                case 'register': page = renderRegister(); break;
+                case 'dashboard': page = renderDashboard(); break;
+                case 'diagnostics': page = renderDiagnostics(); break;
+                case 'results': page = renderResults(); break;
+                case 'analytics': page = renderAnalytics(); break;
+                case 'research': page = renderResearch(); break;
+                default: page = renderLanding();
+            }
+
+            root.innerHTML = `
+                ${appState.currentPage !== 'landing' && appState.currentPage !== 'register' ? renderTopBar() : ''}
+                ${page}
+                ${appState.currentPage !== 'landing' && appState.currentPage !== 'register' ? renderBottomNav() : ''}
+            `;
+
+            attachEventListeners();
+        }
+
+        function renderTopBar() {
+            return `
+                <header class="bg-white border-b border-surface-container sticky top-0 z-40">
+                    <div class="max-w-7xl mx-auto px-4 md:px-8 py-4 flex justify-between items-center">
+                        <div class="flex items-center gap-3">
+                            <span class="material-symbols-outlined text-3xl" style="color: var(--primary);">medical_services</span>
+                            <h1 class="text-xl font-bold" style="color: var(--primary);">MediPredict AI</h1>
+                        </div>
+                        <button class="text-sm px-4 py-2 rounded-lg hover:bg-surface transition" onclick="navigate('dashboard')">${appState.user?.name || 'Profile'}</button>
+                    </div>
+                </header>
+            `;
+        }
+
+        function renderBottomNav() {
+            return `
+                <nav class="md:hidden fixed bottom-0 w-full bg-white border-t border-surface-container">
+                    <div class="flex justify-around items-center">
+                        <button onclick="navigate('dashboard')" class="flex-1 flex flex-col items-center justify-center py-3 ${appState.currentPage === 'dashboard' ? 'text-primary' : 'text-outline'}">
+                            <span class="material-symbols-outlined">home</span>
+                            <span class="text-xs mt-1">Home</span>
+                        </button>
+                        <button onclick="navigate('diagnostics')" class="flex-1 flex flex-col items-center justify-center py-3 ${appState.currentPage === 'diagnostics' ? 'text-primary' : 'text-outline'}">
+                            <span class="material-symbols-outlined">medical_services</span>
+                            <span class="text-xs mt-1">Diagnostic</span>
+                        </button>
+                        <button onclick="navigate('analytics')" class="flex-1 flex flex-col items-center justify-center py-3 ${appState.currentPage === 'analytics' ? 'text-primary' : 'text-outline'}">
+                            <span class="material-symbols-outlined">analytics</span>
+                            <span class="text-xs mt-1">Analytics</span>
+                        </button>
+                        <button onclick="navigate('dashboard')" class="flex-1 flex flex-col items-center justify-center py-3 ${appState.currentPage === 'dashboard' ? 'text-primary' : 'text-outline'}">
+                            <span class="material-symbols-outlined">account_circle</span>
+                            <span class="text-xs mt-1">Profile</span>
+                        </button>
+                    </div>
+                </nav>
+            `;
+        }
+
+        function renderLanding() {
+            return `
+                <div class="min-h-screen flex flex-col">
+                    <!-- Hero Section -->
+                    <section class="relative overflow-hidden">
+                        <div class="absolute inset-0 opacity-10" style="background: linear-gradient(135deg, var(--primary), var(--secondary));"></div>
+                        <div class="max-w-7xl mx-auto px-4 md:px-8 py-20 md:py-32 relative z-10">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+                                <div>
+                                    <p class="text-sm font-bold uppercase tracking-wider" style="color: var(--primary);">Next-Gen Clinical Intelligence</p>
+                                    <h1 class="text-5xl md:text-6xl font-bold mt-4 mb-6" style="color: var(--on-surface); line-height: 1.1;">Your Health, Predicted by AI</h1>
+                                    <p class="text-xl text-outline mb-8">Empowering practitioners with advanced predictive analytics. We blend the blind the power of AI with the best clinical expertise.</p>
+                                    <div class="flex gap-4 flex-wrap">
+                                        <button onclick="navigate('register')" class="btn-primary">Get Started</button>
+                                        <button onclick="navigate('research')" class="btn-secondary">View Research</button>
+                                    </div>
+                                </div>
+                                <div class="hidden md:block">
+                                    <div class="glass-card p-8 text-center">
+                                        <div style="font-size: 72px; font-weight: 700; color: var(--primary);">94%</div>
+                                        <p class="text-outline mt-2">Prediction Accuracy</p>
+                                        <div class="mt-8 space-y-4">
+                                            <div class="flex items-center gap-3">
+                                                <span class="material-symbols-outlined" style="color: var(--primary);">check_circle</span>
+                                                <span>5,000+ Clinical Records</span>
+                                            </div>
+                                            <div class="flex items-center gap-3">
+                                                <span class="material-symbols-outlined" style="color: var(--primary);">check_circle</span>
+                                                <span>4 ML Models</span>
+                                            </div>
+                                            <div class="flex items-center gap-3">
+                                                <span class="material-symbols-outlined" style="color: var(--primary);">check_circle</span>
+                                                <span>Real-time Predictions</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Features Section -->
+                    <section class="py-20 bg-white">
+                        <div class="max-w-7xl mx-auto px-4 md:px-8">
+                            <h2 class="text-4xl font-bold mb-12 text-center">Advanced Capabilities</h2>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                                <div class="glass-card p-8">
+                                    <span class="material-symbols-outlined text-4xl" style="color: var(--primary);">psychology</span>
+                                    <h3 class="text-xl font-bold mt-4 mb-2">AI-Powered Diagnostics</h3>
+                                    <p class="text-outline">Leverage complex neural networks to support symptom analysis and disease classification with high confidence scores.</p>
+                                </div>
+                                <div class="glass-card p-8">
+                                    <span class="material-symbols-outlined text-4xl" style="color: var(--secondary);">analytics</span>
+                                    <h3 class="text-xl font-bold mt-4 mb-2">Real-time Analytics</h3>
+                                    <p class="text-outline">Monitor vital trends and predictive risk models updating in real-time as clinical data evolves.</p>
+                                </div>
+                                <div class="glass-card p-8">
+                                    <span class="material-symbols-outlined text-4xl" style="color: var(--tertiary);">security</span>
+                                    <h3 class="text-xl font-bold mt-4 mb-2">Secure Medical Reports</h3>
+                                    <p class="text-outline">End-to-end encrypted storage ensuring your highest standard of patient data protection.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- CTA Section -->
+                    <section class="py-20" style="background: linear-gradient(135deg, var(--primary), var(--secondary));">
+                        <div class="max-w-7xl mx-auto px-4 md:px-8 text-center text-white">
+                            <h2 class="text-4xl font-bold mb-6">Ready to Transform Clinical Decision-Making?</h2>
+                            <p class="text-xl mb-8 opacity-90">Join practitioners who are already leveraging AI for better health outcomes.</p>
+                            <button onclick="navigate('register')" class="bg-white text-primary px-8 py-4 rounded-lg font-bold hover:shadow-lg transition">Get Started Now</button>
+                        </div>
+                    </section>
+                </div>
+            `;
+        }
+
+        function renderRegister() {
+            return `
+                <div class="min-h-screen flex items-center justify-center p-4">
+                    <div class="glass-card w-full max-w-md p-8">
+                        <h2 class="text-3xl font-bold mb-2">Create Your Profile</h2>
+                        <p class="text-outline mb-8">Enter your details to get started with MediPredict AI</p>
+                        
+                        <form id="registerForm">
+                            <div class="mb-4">
+                                <label class="block text-sm font-bold mb-2">Full Name</label>
+                                <input type="text" id="fullName" class="input-field" placeholder="John Doe" required>
+                            </div>
+                            <div class="mb-4">
+                                <label class="block text-sm font-bold mb-2">Age</label>
+                                <input type="number" id="age" class="input-field" placeholder="35" required>
+                            </div>
+                            <div class="mb-4">
+                                <label class="block text-sm font-bold mb-2">Gender</label>
+                                <select id="gender" class="input-field" required>
+                                    <option value="">Select Gender</option>
+                                    <option value="male">Male</option>
+                                    <option value="female">Female</option>
+                                    <option value="other">Other</option>
+                                </select>
+                            </div>
+                            <div class="mb-4">
+                                <label class="block text-sm font-bold mb-2">Email</label>
+                                <input type="email" id="email" class="input-field" placeholder="john@example.com" required>
+                            </div>
+                            <button type="submit" class="btn-primary w-full">Continue to Dashboard</button>
+                            <button type="button" onclick="navigate('landing')" class="btn-secondary w-full mt-3">Back</button>
+                        </form>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderDashboard() {
+            return `
+                <main class="max-w-7xl mx-auto px-4 md:px-8 py-8 pb-24 md:pb-8">
+                    <!-- Welcome Section -->
+                    <section class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                        <div class="md:col-span-2">
+                            <div class="glass-card p-8">
+                                <h2 class="text-3xl font-bold mb-2">Welcome back, ${appState.user?.name || 'Patient'}</h2>
+                                <p class="text-outline">Patient ID: MP-8472-X</p>
+                                <button onclick="navigate('diagnostics')" class="btn-primary mt-6">
+                                    <span class="material-symbols-outlined" style="display: inline; vertical-align: middle; margin-right: 8px;">psychology</span>
+                                    Start New Prediction
+                                </button>
+                            </div>
+                        </div>
+                        <div class="glass-card p-8 text-center">
+                            <span class="material-symbols-outlined text-5xl mb-2" style="color: var(--secondary);">priority_high</span>
+                            <p class="text-sm uppercase font-bold tracking-wider mt-4">Emergency Status</p>
+                            <p class="text-2xl font-bold text-green-600 mt-2">Normal</p>
+                        </div>
+                    </section>
+
+                    <!-- Current Vitals -->
+                    <section>
+                        <h3 class="text-2xl font-bold mb-4 flex items-center gap-2">
+                            <span class="material-symbols-outlined">favorite</span>
+                            Current Vitals
+                        </h3>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                            <div class="glass-card p-6 text-center">
+                                <span class="material-symbols-outlined text-3xl mb-2" style="color: var(--primary);">thermometer</span>
+                                <p class="text-xs text-outline uppercase font-bold mt-2">Body Temp</p>
+                                <p class="text-3xl font-bold mt-2">98.6°F</p>
+                                <p class="text-xs text-green-600 mt-1">Normal</p>
+                            </div>
+                            <div class="glass-card p-6 text-center">
+                                <span class="material-symbols-outlined text-3xl mb-2" style="color: var(--primary);">cardiology</span>
+                                <p class="text-xs text-outline uppercase font-bold mt-2">Blood Pressure</p>
+                                <p class="text-3xl font-bold mt-2">120/80</p>
+                                <p class="text-xs text-green-600 mt-1">Optimal</p>
+                            </div>
+                            <div class="glass-card p-6 text-center">
+                                <span class="material-symbols-outlined text-3xl mb-2" style="color: var(--primary);">favorite</span>
+                                <p class="text-xs text-outline uppercase font-bold mt-2">Heart Rate</p>
+                                <p class="text-3xl font-bold mt-2">72 bpm</p>
+                                <p class="text-xs text-green-600 mt-1">Resting</p>
+                            </div>
+                            <div class="glass-card p-6 text-center">
+                                <span class="material-symbols-outlined text-3xl mb-2" style="color: var(--primary);">air</span>
+                                <p class="text-xs text-outline uppercase font-bold mt-2">O2 Saturation</p>
+                                <p class="text-3xl font-bold mt-2">98%</p>
+                                <p class="text-xs text-green-600 mt-1">Healthy</p>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Recent Predictions -->
+                    <section class="mt-8">
+                        <h3 class="text-2xl font-bold mb-4 flex items-center gap-2">
+                            <span class="material-symbols-outlined">history</span>
+                            Recent Predictions
+                        </h3>
+                        <div class="glass-card p-6">
+                            <div class="space-y-4">
+                                <div class="flex items-center justify-between p-4 bg-surface rounded-lg">
+                                    <div class="flex items-center gap-4">
+                                        <span class="material-symbols-outlined" style="color: var(--secondary);">flu</span>
+                                        <div>
+                                            <p class="font-bold">Seasonal Flu</p>
+                                            <p class="text-xs text-outline">Today, 09:41 AM</p>
+                                        </div>
+                                    </div>
+                                    <span class="risk-chip risk-high">92% Confidence</span>
+                                </div>
+                                <div class="flex items-center justify-between p-4 bg-surface rounded-lg">
+                                    <div class="flex items-center gap-4">
+                                        <span class="material-symbols-outlined" style="color: var(--secondary);">lungs</span>
+                                        <div>
+                                            <p class="font-bold">Mild Asthma Exacerbation</p>
+                                            <p class="text-xs text-outline">Oct 12, 14:30 PM</p>
+                                        </div>
+                                    </div>
+                                    <span class="risk-chip risk-medium">45% Confidence</span>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                </main>
+            `;
+        }
+
+        function renderDiagnostics() {
+            const steps = ['Symptoms', 'Severity', 'Vitals', 'Review'];
+            const currentStep = appState.diagnosticForm.step;
+
+            return `
+                <main class="max-w-2xl mx-auto px-4 md:px-8 py-8 pb-24 md:pb-8">
+                    <h2 class="text-3xl font-bold mb-2">Diagnostic Prediction</h2>
+                    <p class="text-outline mb-8">Complete the clinical profile to generate AI insights.</p>
+
+                    <!-- Step Indicator -->
+                    <div class="step-indicator">
+                        ${steps.map((step, idx) => `
+                            <div class="flex items-center flex-1">
+                                <div class="step-dot ${idx + 1 <= currentStep ? 'active' : ''}">${idx + 1}</div>
+                                ${idx < steps.length - 1 ? '<div class="step-line"></div>' : ''}
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    <div class="glass-card p-8 fade-in">
+                        ${currentStep === 1 ? renderDiagnosticsStep1() : ''}
+                        ${currentStep === 2 ? renderDiagnosticsStep2() : ''}
+                        ${currentStep === 3 ? renderDiagnosticsStep3() : ''}
+                        ${currentStep === 4 ? renderDiagnosticsStep4() : ''}
+                    </div>
+                </main>
+            `;
+        }
+
+        function renderDiagnosticsStep1() {
+            const allSymptoms = ['Fever', 'Cough', 'Headache', 'Fatigue', 'Nausea', 'Shortness of Breath', 'Muscle Ache', 'Sore Throat', 'Body Aches', 'Chills'];
+            
+            return `
+                <div>
+                    <h3 class="text-2xl font-bold mb-2">Select Symptoms</h3>
+                    <p class="text-outline mb-6">Identify primary patient complaints.</p>
+                    
+                    <div class="mb-6">
+                        <input type="text" class="input-field" placeholder="Search symptoms..." id="symptomSearch">
+                    </div>
+
+                    <div class="flex flex-wrap gap-3 mb-8">
+                        ${allSymptoms.map(symptom => `
+                            <button onclick="toggleSymptom('${symptom}')" 
+                                class="symptom-chip ${appState.diagnosticForm.symptoms.includes(symptom) ? 'selected' : ''}">
+                                ${appState.diagnosticForm.symptoms.includes(symptom) ? '✓ ' : ''}${symptom}
+                            </button>
+                        `).join('')}
+                    </div>
+
+                    <div class="flex gap-4">
+                        <button onclick="navigate('dashboard')" class="btn-secondary flex-1">Back</button>
+                        <button onclick="nextStep()" class="btn-primary flex-1" ${appState.diagnosticForm.symptoms.length === 0 ? 'disabled opacity-50' : ''}>
+                            Next: Severity →
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderDiagnosticsStep2() {
+            return `
+                <div>
+                    <h3 class="text-2xl font-bold mb-2">Symptom Severity & Duration</h3>
+                    <p class="text-outline mb-6">Rate the severity of each symptom.</p>
+                    
+                    <div class="space-y-6 mb-8">
+                        ${appState.diagnosticForm.symptoms.map(symptom => `
+                            <div class="p-4 bg-surface rounded-lg">
+                                <label class="font-bold mb-3 block">${symptom}</label>
+                                <div class="flex gap-3 mb-4">
+                                    ${['Mild', 'Moderate', 'Severe'].map(level => `
+                                        <button onclick="setSeverity('${symptom}', '${level}')"
+                                            class="flex-1 py-2 px-3 rounded-lg transition ${appState.diagnosticForm.severity[symptom] === level ? 'bg-primary text-white' : 'bg-white border border-outline hover:bg-surface'}">
+                                            ${level}
+                                        </button>
+                                    `).join('')}
+                                </div>
+                                <label class="text-sm">Duration (days)</label>
+                                <input type="number" class="input-field mt-2" id="duration-${symptom}" placeholder="Enter duration" onchange="setDuration('${symptom}', this.value)">
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    <div class="flex gap-4">
+                        <button onclick="prevStep()" class="btn-secondary flex-1">← Back</button>
+                        <button onclick="nextStep()" class="btn-primary flex-1">Next: Vitals →</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderDiagnosticsStep3() {
+            return `
+                <div>
+                    <h3 class="text-2xl font-bold mb-2">Health Parameters</h3>
+                    <p class="text-outline mb-6">Enter patient vital signs and measurements.</p>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                        <div>
+                            <label class="block text-sm font-bold mb-2">Body Temperature (°F)</label>
+                            <input type="number" step="0.1" class="input-field" placeholder="98.6" value="${appState.diagnosticForm.temperature}" onchange="setVital('temperature', this.value)">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold mb-2">Blood Pressure (mmHg)</label>
+                            <input type="text" class="input-field" placeholder="120/80" value="${appState.diagnosticForm.bloodPressure}" onchange="setVital('bloodPressure', this.value)">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold mb-2">Heart Rate (bpm)</label>
+                            <input type="number" class="input-field" placeholder="72" value="${appState.diagnosticForm.heartRate}" onchange="setVital('heartRate', this.value)">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold mb-2">Blood Sugar (mg/dL)</label>
+                            <input type="number" class="input-field" placeholder="100" value="${appState.diagnosticForm.bloodSugar}" onchange="setVital('bloodSugar', this.value)">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold mb-2">O2 Saturation (%)</label>
+                            <input type="number" class="input-field" placeholder="98" value="${appState.diagnosticForm.oxygenSat}" onchange="setVital('oxygenSat', this.value)">
+                        </div>
+                    </div>
+
+                    <div class="flex gap-4">
+                        <button onclick="prevStep()" class="btn-secondary flex-1">← Back</button>
+                        <button onclick="nextStep()" class="btn-primary flex-1">Review & Predict →</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderDiagnosticsStep4() {
+            return `
+                <div>
+                    <h3 class="text-2xl font-bold mb-2">Review Clinical Data</h3>
+                    <p class="text-outline mb-6">Verify all information before generating AI prediction.</p>
+                    
+                    <div class="space-y-4 mb-8">
+                        <div class="p-4 bg-surface rounded-lg">
+                            <p class="text-sm font-bold text-outline">Selected Symptoms</p>
+                            <div class="flex flex-wrap gap-2 mt-2">
+                                ${appState.diagnosticForm.symptoms.map(s => `<span class="px-3 py-1 bg-primary text-white rounded-full text-sm">${s}</span>`).join('')}
+                            </div>
+                        </div>
+                        
+                        <div class="p-4 bg-surface rounded-lg">
+                            <p class="text-sm font-bold text-outline">Vital Signs Summary</p>
+                            <div class="grid grid-cols-2 gap-4 mt-2">
+                                <div><span class="text-xs text-outline">Temperature:</span><span class="font-bold ml-2">${appState.diagnosticForm.temperature}°F</span></div>
+                                <div><span class="text-xs text-outline">HR:</span><span class="font-bold ml-2">${appState.diagnosticForm.heartRate} bpm</span></div>
+                                <div><span class="text-xs text-outline">BP:</span><span class="font-bold ml-2">${appState.diagnosticForm.bloodPressure}</span></div>
+                                <div><span class="text-xs text-outline">O2:</span><span class="font-bold ml-2">${appState.diagnosticForm.oxygenSat}%</span></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-4">
+                        <button onclick="prevStep()" class="btn-secondary flex-1">← Back</button>
+                        <button onclick="generatePrediction()" class="btn-primary flex-1">
+                            <span class="material-symbols-outlined" style="display: inline; vertical-align: middle; margin-right: 8px;">psychology</span>
+                            Generate Prediction
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderResults() {
+            const predictions = [
+                { disease: 'Common Cold', probability: 88, category: 'High', description: 'Rhinovirus Infection', icon: 'severe_cold' },
+                { disease: 'Influenza', probability: 45, category: 'Medium', description: 'Seasonal Strain', icon: 'lungs' },
+                { disease: 'Allergic Rhinitis', probability: 12, category: 'Low', description: 'Seasonal Allergies', icon: 'warning' }
+            ];
+
+            return `
+                <main class="max-w-4xl mx-auto px-4 md:px-8 py-8 pb-24 md:pb-8">
+                    <!-- Header -->
+                    <div class="text-center mb-8">
+                        <h2 class="text-4xl font-bold mb-2">Prediction Complete</h2>
+                        <p class="text-outline">Analysis generated on Oct 24, 2023, 14:30 EST</p>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="flex gap-4 justify-center mb-8">
+                        <button class="btn-primary">
+                            <span class="material-symbols-outlined" style="display: inline; vertical-align: middle; margin-right: 8px;">doctor_notes</span>
+                            Book Specialist
+                        </button>
+                        <button class="btn-secondary">
+                            <span class="material-symbols-outlined" style="display: inline; vertical-align: middle; margin-right: 8px;">download</span>
+                            Download PDF
+                        </button>
+                    </div>
+
+                    <!-- Top Predictions Card -->
+                    <div class="glass-card p-8 mb-8 ai-gradient-border">
+                        <div class="flex items-center gap-2 mb-6">
+                            <span class="material-symbols-outlined" style="color: var(--primary);">insights</span>
+                            <h3 class="text-2xl font-bold">Top Predicted Conditions</h3>
+                        </div>
+
+                        <div class="space-y-4">
+                            ${predictions.map((pred, idx) => `
+                                <div class="border-l-4 ${idx === 0 ? 'border-error' : 'border-outline'} p-4 bg-surface rounded-lg">
+                                    <div class="flex items-start justify-between mb-3">
+                                        <div class="flex items-center gap-3">
+                                            <span class="material-symbols-outlined text-3xl" style="color: var(--primary);">${pred.icon}</span>
+                                            <div>
+                                                <h4 class="font-bold text-lg">${pred.disease}</h4>
+                                                <p class="text-sm text-outline">${pred.description}</p>
+                                            </div>
+                                        </div>
+                                        <span class="risk-chip ${pred.category === 'High' ? 'risk-high' : pred.category === 'Medium' ? 'risk-medium' : 'risk-low'}">${pred.category}</span>
+                                    </div>
+                                    <div class="ml-12">
+                                        <p class="text-sm text-outline mb-2">Confidence Score</p>
+                                        <div class="flex items-center gap-3">
+                                            <div class="flex-1 bg-surface-container rounded-full h-2 overflow-hidden">
+                                                <div class="bg-primary h-full" style="width: ${pred.probability}%;"></div>
+                                            </div>
+                                            <span class="font-bold text-primary text-lg">${pred.probability}%</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <!-- AI Health Assistant -->
+                    <div class="glass-card p-8 border-l-4" style="border-color: var(--secondary);">
+                        <div class="flex items-center gap-2 mb-4">
+                            <span class="material-symbols-outlined text-3xl" style="color: var(--secondary);">smart_toy</span>
+                            <h3 class="text-2xl font-bold">AI Health Assistant</h3>
+                        </div>
+
+                        <div>
+                            <h4 class="font-bold text-lg mb-3">About Common Cold</h4>
+                            <p class="text-outline mb-6">The common cold is a viral infection of your nose and throat (upper respiratory tract). It's usually harmless, although it might not feel that way. Symptoms typically resolve within 7-10 days.</p>
+
+                            <h4 class="font-bold text-lg mb-3 flex items-center gap-2">
+                                <span class="material-symbols-outlined" style="color: var(--primary);">task_alt</span>
+                                Recommended Next Steps
+                            </h4>
+                            <div class="space-y-3">
+                                <div class="flex gap-3">
+                                    <span class="material-symbols-outlined text-2xl" style="color: var(--secondary); flex-shrink: 0;">local_drink</span>
+                                    <div>
+                                        <p class="font-bold">Hydration</p>
+                                        <p class="text-sm text-outline">Drink plenty of fluids, particularly water and warm clear liquids.</p>
+                                    </div>
+                                </div>
+                                <div class="flex gap-3">
+                                    <span class="material-symbols-outlined text-2xl" style="color: var(--secondary); flex-shrink: 0;">bed_time</span>
+                                    <div>
+                                        <p class="font-bold">Rest</p>
+                                        <p class="text-sm text-outline">Ensure 8+ hours of sleep to support immune system recovery.</p>
+                                    </div>
+                                </div>
+                                <div class="flex gap-3">
+                                    <span class="material-symbols-outlined text-2xl" style="color: var(--secondary); flex-shrink: 0;">monitoring</span>
+                                    <div>
+                                        <p class="font-bold">Monitor</p>
+                                        <p class="text-sm text-outline">Seek care if fever exceeds 103°F or symptoms worsen.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-4 mt-8">
+                        <button onclick="navigate('diagnostics')" class="btn-secondary flex-1">New Prediction</button>
+                        <button onclick="navigate('dashboard')" class="btn-primary flex-1">Back to Dashboard</button>
+                    </div>
+                </main>
+            `;
+        }
+
+        function renderAnalytics() {
+            return `
+                <main class="max-w-7xl mx-auto px-4 md:px-8 py-8 pb-24 md:pb-8">
+                    <h2 class="text-3xl font-bold mb-2">Health Analytics</h2>
+                    <p class="text-outline mb-8">Track your health trends and prediction history.</p>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                        <div class="glass-card p-6">
+                            <p class="text-outline text-sm mb-2">Total Predictions</p>
+                            <p class="text-4xl font-bold">12</p>
+                        </div>
+                        <div class="glass-card p-6">
+                            <p class="text-outline text-sm mb-2">Avg Confidence</p>
+                            <p class="text-4xl font-bold">82%</p>
+                        </div>
+                        <div class="glass-card p-6">
+                            <p class="text-outline text-sm mb-2">Last Prediction</p>
+                            <p class="text-lg font-bold">Today, 14:30</p>
+                            <p class="text-sm text-outline">Common Cold</p>
+                        </div>
+                    </div>
+
+                    <div class="glass-card p-8 mb-8">
+                        <h3 class="text-2xl font-bold mb-6">Disease Trend (Last 30 Days)</h3>
+                        <div class="h-64 flex items-end justify-around bg-surface rounded-lg p-4">
+                            ${[45, 60, 55, 70, 65, 80, 75].map(val => `<div class="w-8 bg-primary rounded-t" style="height: ${val}%; opacity: ${0.5 + val/200};"></div>`).join('')}
+                        </div>
+                    </div>
+
+                    <div class="glass-card p-8">
+                        <h3 class="text-2xl font-bold mb-6">Recent History</h3>
+                        <div class="space-y-3">
+                            <div class="flex justify-between p-4 bg-surface rounded-lg"><span>Cold/Flu Symptoms</span><span class="risk-chip risk-high">88%</span></div>
+                            <div class="flex justify-between p-4 bg-surface rounded-lg"><span>Mild Fever</span><span class="risk-chip risk-medium">62%</span></div>
+                            <div class="flex justify-between p-4 bg-surface rounded-lg"><span>Fatigue Assessment</span><span class="risk-chip risk-low">35%</span></div>
+                        </div>
+                    </div>
+                </main>
+            `;
+        }
+
+        function renderResearch() {
+            return `
+                <main class="max-w-7xl mx-auto px-4 md:px-8 py-8 pb-24 md:pb-8">
+                    <h2 class="text-3xl font-bold mb-2">Research & Academic Dashboard</h2>
+                    <p class="text-outline mb-8">Technical evaluation of predictive models for clinical decision support systems.</p>
+
+                    <!-- Dataset Statistics -->
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                        <div class="glass-card p-6">
+                            <span class="material-symbols-outlined text-4xl mb-3" style="color: var(--secondary);">dataset</span>
+                            <p class="text-sm text-outline uppercase font-bold">Clinical Records</p>
+                            <p class="text-4xl font-bold text-primary mt-2">5,000+</p>
+                        </div>
+                        <div class="glass-card p-6">
+                            <span class="material-symbols-outlined text-4xl mb-3" style="color: var(--tertiary);">model_training</span>
+                            <p class="text-sm text-outline uppercase font-bold">ML Models</p>
+                            <p class="text-4xl font-bold text-primary mt-2">4</p>
+                        </div>
+                        <div class="glass-card p-6">
+                            <span class="material-symbols-outlined text-4xl mb-3" style="color: var(--secondary);">verified</span>
+                            <p class="text-sm text-outline uppercase font-bold">Validation Accuracy</p>
+                            <p class="text-4xl font-bold text-primary mt-2">94%</p>
+                        </div>
+                        <div class="glass-card p-6">
+                            <span class="material-symbols-outlined text-4xl mb-3" style="color: var(--tertiary);">schedule</span>
+                            <p class="text-sm text-outline uppercase font-bold">Training Complete</p>
+                            <p class="text-2xl font-bold text-primary mt-2">Sept 2023</p>
+                        </div>
+                    </div>
+
+                    <!-- Model Performance -->
+                    <div class="glass-card p-8 mb-8 ai-gradient-border">
+                        <h3 class="text-2xl font-bold mb-6">Model Performance Comparison</h3>
+                        <div class="space-y-6">
+                            ${[
+                                { name: 'Random Forest', acc: 94, prec: 92, rec: 95, f1: 93 },
+                                { name: 'Logistic Regression', acc: 82, prec: 80, rec: 85, f1: 82 },
+                                { name: 'Decision Tree', acc: 88, prec: 86, rec: 89, f1: 87 },
+                                { name: 'KNN', acc: 78, prec: 75, rec: 79, f1: 77 }
+                            ].map(model => `
+                                <div>
+                                    <p class="font-bold mb-3">${model.name}</p>
+                                    <div class="grid grid-cols-4 gap-4">
+                                        <div class="h-32 bg-surface rounded-lg flex items-end justify-center">
+                                            <div class="w-full h-${Math.floor(model.acc / 10)} bg-primary rounded-t" style="height: ${model.acc}%;"></div>
+                                            <span class="absolute text-xs font-bold">${model.acc}%</span>
+                                        </div>
+                                        <div class="h-32 bg-surface rounded-lg flex items-end justify-center">
+                                            <div class="w-full bg-secondary rounded-t" style="height: ${model.prec}%;"></div>
+                                            <span class="absolute text-xs font-bold">${model.prec}%</span>
+                                        </div>
+                                        <div class="h-32 bg-surface rounded-lg flex items-end justify-center">
+                                            <div class="w-full bg-tertiary rounded-t" style="height: ${model.rec}%;"></div>
+                                            <span class="absolute text-xs font-bold">${model.rec}%</span>
+                                        </div>
+                                        <div class="h-32 bg-surface rounded-lg flex items-end justify-center">
+                                            <div class="w-full bg-secondary-container rounded-t" style="height: ${model.f1}%;"></div>
+                                            <span class="absolute text-xs font-bold">${model.f1}%</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="flex justify-center gap-6 mt-8 flex-wrap">
+                            <div class="flex items-center gap-2"><div class="w-4 h-4 bg-primary rounded"></div><span class="text-sm">Accuracy</span></div>
+                            <div class="flex items-center gap-2"><div class="w-4 h-4 bg-secondary rounded"></div><span class="text-sm">Precision</span></div>
+                            <div class="flex items-center gap-2"><div class="w-4 h-4 bg-tertiary rounded"></div><span class="text-sm">Recall</span></div>
+                            <div class="flex items-center gap-2"><div class="w-4 h-4 bg-secondary-container rounded"></div><span class="text-sm">F1 Score</span></div>
+                        </div>
+                    </div>
+
+                    <!-- Feature Importance -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                        <div class="glass-card p-8">
+                            <h3 class="text-2xl font-bold mb-6">Feature Importance</h3>
+                            <div class="space-y-4">
+                                ${[
+                                    { name: 'Fever', weight: 0.85 },
+                                    { name: 'Fatigue', weight: 0.72 },
+                                    { name: 'Cough', weight: 0.68 },
+                                    { name: 'Age', weight: 0.55 },
+                                    { name: 'Heart Rate', weight: 0.42 },
+                                    { name: 'BP Diastolic', weight: 0.31 }
+                                ].map(feature => `
+                                    <div>
+                                        <div class="flex justify-between mb-1">
+                                            <span class="text-sm font-bold">${feature.name}</span>
+                                            <span class="text-sm font-bold text-primary">${feature.weight.toFixed(2)}</span>
+                                        </div>
+                                        <div class="h-2 bg-surface rounded-full overflow-hidden">
+                                            <div class="h-full bg-primary" style="width: ${feature.weight * 100}%;"></div>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+
+                        <div class="glass-card p-8">
+                            <h3 class="text-2xl font-bold mb-6">ROC Curve Area (AUC)</h3>
+                            <div class="h-64 border-2 border-dashed border-outline rounded-lg flex items-center justify-center bg-surface relative">
+                                <div class="text-center">
+                                    <span class="material-symbols-outlined text-5xl text-outline mb-3">area_chart</span>
+                                    <p class="font-bold text-3xl text-primary mt-3">0.94</p>
+                                    <p class="text-sm text-outline mt-1">Mean AUC Score</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </main>
+            `;
+        }
+
+        // ============ EVENT HANDLERS ============
+        function attachEventListeners() {
+            // Register form
+            const form = document.getElementById('registerForm');
+            if (form) {
+                form.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    appState.user = {
+                        name: document.getElementById('fullName').value,
+                        age: document.getElementById('age').value,
+                        gender: document.getElementById('gender').value,
+                        email: document.getElementById('email').value
+                    };
+                    navigate('dashboard');
+                });
+            }
+
+            // Symptom search
+            const symptomSearch = document.getElementById('symptomSearch');
+            if (symptomSearch) {
+                symptomSearch.addEventListener('input', (e) => {
+                    const query = e.target.value.toLowerCase();
+                    document.querySelectorAll('.symptom-chip').forEach(chip => {
+                        if (chip.textContent.toLowerCase().includes(query)) {
+                            chip.style.display = 'inline-block';
+                        } else {
+                            chip.style.display = 'none';
+                        }
+                    });
+                });
+            }
+        }
+
+        function navigate(page) {
+            appState.currentPage = page;
+            if (page === 'diagnostics') {
+                appState.diagnosticForm = {
+                    step: 1,
+                    symptoms: [],
+                    severity: {},
+                    duration: {},
+                    temperature: '',
+                    bloodPressure: '',
+                    heartRate: '',
+                    bloodSugar: '',
+                    oxygenSat: ''
+                };
+            }
+            render();
+        }
+
+        function toggleSymptom(symptom) {
+            const idx = appState.diagnosticForm.symptoms.indexOf(symptom);
+            if (idx > -1) {
+                appState.diagnosticForm.symptoms.splice(idx, 1);
+            } else {
+                appState.diagnosticForm.symptoms.push(symptom);
+            }
+            render();
+        }
+
+        function setSeverity(symptom, level) {
+            appState.diagnosticForm.severity[symptom] = level;
+            render();
+        }
+
+        function setDuration(symptom, value) {
+            appState.diagnosticForm.duration[symptom] = value;
+        }
+
+        function setVital(key, value) {
+            appState.diagnosticForm[key] = value;
+        }
+
+        function nextStep() {
+            if (appState.diagnosticForm.step < 4) {
+                appState.diagnosticForm.step++;
+                render();
+            }
+        }
+
+        function prevStep() {
+            if (appState.diagnosticForm.step > 1) {
+                appState.diagnosticForm.step--;
+                render();
+            }
+        }
+
+        function generatePrediction() {
+            navigate('results');
+        }
+
+        // Initial render
+        render();
+    </script>
+</body>
+</html>
